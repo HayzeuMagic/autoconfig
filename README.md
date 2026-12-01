@@ -42,6 +42,8 @@ Open PowerShell in the folder and run:
 ```
 cd autoconfig
 pip install -r requirements.txt
+or if pip install doesn't work type:
+python -m pip install -r requirements.txt
 ollama pull qwen2.5-coder:7b
 ```
 
