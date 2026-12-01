@@ -1,168 +1,107 @@
 # autoconfig
 
-Type what you want in plain English. Ollama (free, runs on your PC) reads it, the builder writes the lab configs, and SecureCRT types them into the switches over the console cable.
+Sets up **COREtaas**, **COREbaba**, the **IP phones** (CUCM) and the **IP cameras** for your pod.
 
-> The screenshots use pod **m** (`10.m.1.2`, `10.m.1.4`). Use your own number.
-
-## Contents
-
-- [Part 1: Setup](#part-1-setup)
-- [Part 2: Commands](#part-2-commands)
-- [Part 3: Results](#part-3-results)
-- [All prompts](#all-prompts)
-- [Troubleshooting](#troubleshooting)
+> **First:** copy the commands on this page into Notepad. Press **Ctrl+H**, replace `~~` with your pod number (for example `81`), and click **Replace All**. Then copy them from Notepad.
 
 ---
 
-## Part 1: Setup
+## Setup (only once)
 
-You only do this once.
-
-### Step 1: Install the programs
-
-- [Python 3](https://www.python.org/downloads/) (tick **Add python.exe to PATH**)
-- [Ollama](https://ollama.com/download)
-- SecureCRT
-
-### Step 2: Get the files
-
-**Option A:** on GitHub click **Code > Download ZIP**, then extract it.
-
-**Option B:**
+1. Install [Python 3](https://www.python.org/downloads/) (tick **Add python.exe to PATH**), [Ollama](https://ollama.com/download) and SecureCRT.
+2. Open cmd and run:
 
 ```
-cd desktop
+cd Desktop
 git clone https://github.com/HayzeuMagic/autoconfig.git
-```
-
-### Step 3: Install the requirements and the AI model
-
-Open PowerShell in the folder and run:
-
-```
 cd autoconfig
-pip install -r requirements.txt
-or if pip install doesn't work type:
 python -m pip install -r requirements.txt
 ollama pull qwen2.5-coder:7b
 ```
 
-![Setup](docs/images/01-setup.png)
+---
 
-Any model works. If `qwen2.5-coder:7b` isn't there, the builder uses one you have (e.g. `llama3.2`).
+## Step 1: Set the IPs
+
+Unplug the cameras and phones. Plug the console cable into **COREtaas**. Then run:
+
+```
+python builder.py "I want to configure my cisco switches with ssh. coretaas will have an ip of 10.~~.1.2 and corebaba is 10.~~.1.4, with ip cameras at 10.~~.50.6 on Fa0/6 and 10.~~.50.8 on Fa0/8, and the cucm is 10.~~.100.8 with ip phones on Fa0/5 and Fa0/7" --securecrt
+```
+
+- Press **Enter** at the COM port question.
+- SecureCRT types COREtaas. When it asks, move the cable to **COREbaba**, then click **Yes**.
+- When it asks again, move the cable to **CUCM**, then click **Yes**.
+- Each device should end with `no errors`.
 
 ---
 
-## Part 2: Commands
+## Step 2: Plug everything into COREbaba
 
-### Step 1: Plug the console cable into COREtaas
-
-### Step 2: Run your prompt with `--securecrt`
-
-```
-python builder.py "I want to configure my cisco switches. coretaas will have an ip of 10.m.1.2 and corebaba is 10.m.1.4" --securecrt
-```
-
-### Step 3: Pick the COM port
-
-Press **Enter** for the default (the USB console cable), or type the number. It remembers your choice next time.
-
-![Run the builder](docs/images/02-run-builder.png)
-
-SecureCRT opens one **Serial-COM3** tab.
-
-### Options
-
-| Add this | What it does |
+| COREbaba port | Plug in |
 |---|---|
-| `--securecrt` | Type the configs in over the console cable |
-| `--com COM3` | Skip the COM port question |
-| `--via telnet` | Type it over telnet (only after the switch has its IP) |
-| `--check` | Test telnet to each switch afterwards |
-| `--no-ai` | Skip Ollama, use the built-in rules (fast, switches only) |
-| `--no-save` | Leave out `write memory` |
-| `--model llama3.2` | Use another Ollama model |
+| Fa0/1 | your PC |
+| Fa0/5 | phone 5 |
+| Fa0/6 | camera 6 |
+| Fa0/7 | phone 7 |
+| Fa0/8 | camera 8 |
 
-No `--securecrt`? The configs are still saved in `out\podm\`. Paste the `.txt`, or in SecureCRT use **Script > Run...** and pick `ALL.securecrt.py`.
+Wait **2 minutes**. Then check that both of these reply:
+
+```
+ping 10.~~.1.4
+ping 10.~~.100.8
+```
 
 ---
 
-## Part 3: Results
-
-### Step 1: Click **Yes** when it asks for COREtaas
-
-![Plug into COREtaas](docs/images/03-plug-coretaas.png)
-
-### Step 2: Let it type
-
-It presses **Ctrl+C** at the setup dialog, goes to `enable`, then types one line at a time. Don't type while it runs.
-
-![Typing the config](docs/images/04-typing.png)
-
-### Step 3: Move the cable to COREbaba, click **Yes**
-
-It stays in the same Serial-COM3 tab.
-
-![Move the cable](docs/images/05-move-cable.png)
-
-### Step 4: Read the summary
-
-`no errors` means every line was accepted. Any rejected lines are listed here.
-
-![Done](docs/images/06-done.png)
-
-### Step 5: Check it
+## Step 3: Learn the MAC addresses
 
 ```
-show etherchannel summary
-show ip int brief
-show vlan brief
-telnet 10.m.1.2
+python builder.py --plan out\pod~~\plan.json --learn-macs
 ```
 
-![Check](docs/images/07-check.png)
+- It finds the cameras' and phones' MAC addresses by itself.
+- Type `yes` for COREbaba (cameras), then `yes` for CUCM (phones).
+- `Nothing seen yet on ...` means that device isn't ready. Check its cable and power, wait, then press **Enter**. Or type `skip` and run the same command again later.
 
-| Login | Password |
+---
+
+## Step 4: Test it
+
+| Test | How |
 |---|---|
-| Console / telnet | `pass` |
-| enable | `pass` |
+| Camera 6 | Browser: `http://10.~~.50.6:8080` |
+| Camera 8 | Browser: `http://10.~~.50.8:8080` |
+| Phone 5 calls phone 7 | On phone 5, dial `~~44` |
+| Phone 7 calls phone 5 | On phone 7, dial `~~88` |
+| Phone cameras | Video turns on during the call |
+
+**Logins:**
+- Console and enable password: `pass`
+- Telnet to the switches: username `admin`, password `pass`
 
 ---
 
-## All prompts
-
-Change `m` to your number. Add `--securecrt` to type it in.
-
-| Prompt | Builds |
-|---|---|
-| `I want to configure my cisco switches. coretaas will have an ip of 10.m.1.2 and corebaba is 10.m.1.4` | TASK1 on both switches: SVIs, VLANs, trunk + LACP on Fa0/10-12, DHCP pools, access ports |
-| `configure core taas 10.m.1.2 only` | COREtaas only |
-| `configure my switches pod m, coretaas is 10.m.1.2 and corebaba 10.m.1.4` | Same as the first one, using `m` |
-| `... and corebaba is 10.m.1.4, no etherchannel` | Both switches without the trunk/LACP |
-| `configure corebaba 10.m.1.4 with ip cameras at 10.m.50.6 mac 001a.2b3c.4d06 and 10.m.50.8 mac 001a.2b3c.4d08` | COREbaba + camera DHCP reservations |
-| `... and block them from wifi` | Adds the ACL that blocks Wi-Fi from the cameras |
-| `configure corebaba 10.m.1.4 with ospf, ssh, and a default route to the edge` | COREbaba + OSPF, SSH (`admin` / `pass`), default route |
-| `set up the cucm for pod m with ip phones m11 mac cafe.face.baba and m22 mac fafa.caca.baba` | CUCM-m + phones, and COREbaba |
-
-**Everything at once:**
-
-```
-I want to configure my cisco switches. coretaas will have an ip of 10.m.1.2 and corebaba is 10.m.1.4 with ospf, ssh and a default route, cameras at 10.m.50.6 mac 001a.2b3c.4d06 and 10.m.50.8 mac 001a.2b3c.4d08, ip phones m11 mac cafe.face.baba and m22 mac fafa.caca.baba
-```
-
-**Not supported yet:** EDGE router, NAT, dial-peers, analog phones, IVR, SIP, Windows Server. See [PROMPTS.md](PROMPTS.md) for details.
-
----
-
-## Troubleshooting
+## Problems
 
 | Problem | Fix |
 |---|---|
-| Wrong COM port | Check **Device Manager > Ports (COM & LPT)**, then add `--com COM3` |
-| "COM3 is in use" | Close the other SecureCRT tab using COM3 |
-| `Can't reach Ollama` | Open the Ollama app. It still builds the switches without it |
-| `SecureCRT.exe not found` | Put its path in `lab_defaults.json` under `securecrt.exe` |
-| `wrong password` in the summary | The switch has an old password. Erase it (`write erase`, `reload`) and run again |
-| `ROMMON` in the summary | Type `boot` on the switch, then run again |
-| Telnet doesn't connect | Your PC must be in VLAN 1 (`10.m.1.x`). Check `show etherchannel summary` |
+| Wrong COM port | Check **Device Manager > Ports (COM & LPT)**, then add `--com COM3` to the Step 1 command |
+| `Can't reach Ollama` | Open the Ollama app, then run Step 1 again |
+| `wrong password` in the summary | The device has an old config. Start over (below) |
+| `ping` doesn't reply | Your PC must be on COREbaba Fa0/1. Run `ipconfig`: you should have a `10.~~.1.x` address |
+| `Nothing seen yet on ...` | On COREbaba run `show interfaces status`. `notconnect` = check the cable and power |
+| Camera page doesn't open | Try `http://10.~~.50.6` without `:8080`. On COREbaba, `show ip dhcp binding` should list `.6` and `.8` |
 | `% Invalid input` on `encapsulation dot1q` | Normal on a 2960, ignore it |
+
+**Start over:** on each switch, type the commands below, then do Step 1 again. On CUCM, type only `write erase` and `reload`.
+
+```
+enable
+write erase
+delete flash:vlan.dat
+reload
+```
+
+Press Enter to confirm. Answer `no` if it asks to save.
