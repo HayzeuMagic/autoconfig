@@ -53,7 +53,7 @@ python builder.py --plan out\pod~~\plan.json --learn-macs
 
 ---
 
-## Step 4: Test it
+## Step 3: Test it
 
 | Test | How |
 |---|---|
