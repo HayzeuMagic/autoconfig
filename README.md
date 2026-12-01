@@ -24,6 +24,8 @@ ollama pull qwen2.5-coder:7b
 
 ## Step 1: Set the IPs
 
+**IMPORTANT: OPEN LANG SECURECRT PERO WAG MUNA MAG SERIAL/TELNET AUTOMATIC NA SI OLLAMA GAGAWA**
+
 Plug all cables first in the topology. Plug the console cable into **COREtaas**. Then run:
 
 ```
