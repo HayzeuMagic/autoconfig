@@ -35,7 +35,7 @@ python builder.py "I want to configure my cisco switches with ssh. coretaas will
 ```
 
 - Press **Type COM port, port is automatically detected so type it and press Enter** at the COM port question.
-- Tanggal kabit pag di narerecognize yung port.
+- Tanggal kabit pag di narerecognize yung port then reconnect.
 - Always read pop-up prompt before doing anything
 - SecureCRT types COREtaas. When it asks, move the cable to **COREbaba**, then click **Yes**.
 - When it asks again, move the cable to **CUCM**, then click **Yes**.
