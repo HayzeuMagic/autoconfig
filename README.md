@@ -2,7 +2,7 @@
 
 Sets up **COREtaas**, **COREbaba**, the **IP phones** (CUCM) and the **IP cameras** for your pod.
 
-> **First:** copy the commands on this page into Notepad. Press **Ctrl+H**, replace `~~` with your pod number (for example `81`), and click **Replace All**. Then copy them from Notepad.
+> **First:** copy the commands on this page into Notepad++. Press **Ctrl+H**, replace `~~` with your pod number (for example `~~`), and click **Replace All**. Then copy them from Notepad.
 
 ---
 
@@ -12,6 +12,7 @@ Sets up **COREtaas**, **COREbaba**, the **IP phones** (CUCM) and the **IP camera
 2. Open cmd and run:
 
 ```
+@!cmd
 cd Desktop
 git clone https://github.com/HayzeuMagic/autoconfig.git
 cd autoconfig
@@ -23,41 +24,26 @@ ollama pull qwen2.5-coder:7b
 
 ## Step 1: Set the IPs
 
-Unplug the cameras and phones. Plug the console cable into **COREtaas**. Then run:
+Plug all cables first in the topology. Plug the console cable into **COREtaas**. Then run:
 
 ```
+@!cmd
+cd desktop/autoconfig
 python builder.py "I want to configure my cisco switches with ssh. coretaas will have an ip of 10.~~.1.2 and corebaba is 10.~~.1.4, with ip cameras at 10.~~.50.6 on Fa0/6 and 10.~~.50.8 on Fa0/8, and the cucm is 10.~~.100.8 with ip phones on Fa0/5 and Fa0/7" --securecrt
 ```
 
-- Press **Enter** at the COM port question.
+- Press **Type COM port, port is automatically detected so type it and press Enter** at the COM port question.
+- Tanggal kabit pag di narerecognize yung port.
+- Always read pop-up prompt before doing anything
 - SecureCRT types COREtaas. When it asks, move the cable to **COREbaba**, then click **Yes**.
 - When it asks again, move the cable to **CUCM**, then click **Yes**.
 - Each device should end with `no errors`.
 
----
 
-## Step 2: Plug everything into COREbaba
-
-| COREbaba port | Plug in |
-|---|---|
-| Fa0/1 | your PC |
-| Fa0/5 | phone 5 |
-| Fa0/6 | camera 6 |
-| Fa0/7 | phone 7 |
-| Fa0/8 | camera 8 |
-
-Wait **2 minutes**. Then check that both of these reply:
+## Step 2: Learn the MAC addresses
 
 ```
-ping 10.~~.1.4
-ping 10.~~.100.8
-```
-
----
-
-## Step 3: Learn the MAC addresses
-
-```
+@!cmd-dekstop/autoconfig
 python builder.py --plan out\pod~~\plan.json --learn-macs
 ```
 
