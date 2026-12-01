@@ -1,0 +1,12 @@
+{# Camera DHCP reservations. Used by corebaba.j2 and on its own by --learn-macs #}
+{% for cam in cameras %}
+{% if cam.client_id %}
+ ip dhcp pool CAMERA{{ cam.ip.split('.')[-1] }}
+  host {{ cam.ip }} 255.255.255.0
+  client-identifier {{ cam.client_id }}
+  default-router 10.{{ pod }}.50.{{ octet }}
+{% else %}
+ ! CAMERA{{ cam.ip.split('.')[-1] }} {{ cam.ip }}: no MAC given. Add "client-identifier 01xx.xxxx.xxxx.xx" later, run with --learn-macs, or set the camera to static {{ cam.ip }} gw 10.{{ pod }}.50.{{ octet }}
+{% endif %}
+{% endfor %}
+ exit

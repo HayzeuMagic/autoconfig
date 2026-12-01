@@ -15,10 +15,10 @@
   "vlans": {
     "1":   {"name": "default",      "svi": "MGMTDATA",  "pool": "MGMTDATA",  "domain": "MGMTDATA.COM"},
     "10":  {"name": "WIFIVLAN",     "svi": "WIRELESS",  "pool": "WIFIDATA",  "domain": "WIFIDATA.COM"},
-    "50":  {"name": "IPCameraVLAN", "svi": "IPCCTV",    "pool": "IPCCTV",    "domain": "IPCCTV.COM"},
+    "50":  {"name": "IPCCTVLAN","svi": "IPCCTV",    "pool": "IPCCTV",    "domain": "IPCCTV.COM"},
     "100": {"name": "VOICEVLAN",    "svi": "VOICEVLAN", "pool": "VOICEVLAN", "domain": "VOICEVLAN.COM"}
   },
-  "extra_vlans": {"69": "vlanNIrobert", "70": "EXTRAVLAN", "71": "HRD-POLICY"},
+  "extra_vlans": {"69": "UPPERMGMT", "70": "ACCOUNTING", "71": "HR"},
   "dhcp_exclude_up_to": 100,
 
   "uplink": {"ports": "Fa0/10-12", "channel_group": 1},
@@ -39,6 +39,11 @@
   },
 
   "phone_model": "8945",
+  "_cucm_note": "TASK2. ephone-dn N gets number pod + ephone_dn_numbers[N-1] (6111, 6122 ... 6199, 6198). ephone_buttons[0] = buttons of ephone 1 (dn numbers).",
+  "ephone_dn_numbers": ["11", "22", "33", "44", "55", "66", "77", "88", "99", "98"],
+  "ephone_buttons": [[8, 7, 6, 5], [4, 3, 2, 1]],
+  "voip_pods": [11, 12, 21, 22, 31, 32, 41, 42, 51, 52, 61, 62, 71, 72, 81, 82],
+  "analog_ports": ["0/0/0", "0/0/1", "0/0/2", "0/0/3"],
   "wifi": {"ssid": "SECPLUS-{pod}wifi", "password": "C1sc0123", "channel": 9},
 
   "securecrt": {

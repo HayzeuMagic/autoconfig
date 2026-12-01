@@ -49,7 +49,7 @@ NAME_RE = {
 KEYWORD_RE = {  # words that justify building a device even without its name
     "coretaas": r"\bswitch(es)?\b|backbone",
     "corebaba": r"\bswitch(es)?\b|backbone|cameras?|cctv|\bvlans?\b|dhcp",
-    "cucm":     r"ip\s*phones?|telephony|voip|ephone",
+    "cucm":     r"ip\s*phones?|telephony|voip|ephone|analog",
     "aironet":  r"\bwi-?fi\b|wireless|\bssid\b",
 }
 IP_RE = r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])"
@@ -203,12 +203,17 @@ def read_rules(prompt):
     ips = [(m.start(), m.end(), m.group()) for m in re.finditer(IP_RE, low)]
     taken = set()
     for i, (s, e, ip) in enumerate(ips):
+        subnet = ip.split(".")[2]
+        if subnet == "50":  # camera VLAN: never a device's management IP
+            continue
         prev_end = ips[i - 1][1] if i else 0
         next_start = ips[i + 1][0] if i + 1 < len(ips) else len(low)
         before = [mm for mm in mentions if prev_end <= mm[0] and mm[1] <= s and mm[2] not in taken]
         after = [mm for mm in mentions if e <= mm[0] < next_start and mm[2] not in taken]
         for cand, gap in ([(before[-1], low[before[-1][1]:s])] if before else []) + \
                          ([(after[0], low[e:after[0][0]])] if after else []):
+            if subnet == "10" and cand[2] != "aironet":  # Wi-Fi VLAN: only the AP lives there
+                continue
             if len(gap) <= 45 and not re.search(OTHER_THING_RE, gap):
                 r["device_ips"][cand[2]] = ip
                 taken.add(cand[2])
@@ -219,6 +224,7 @@ def read_rules(prompt):
     r["default_route"] = bool(re.search(r"default\s*route|0\.0\.0\.0|internet", low))
     r["no_uplink"] = bool(re.search(r"\b(no|without|skip)\s+(the\s+)?(trunk|ether\s*channel|lacp)", low))
     r["block"] = bool(re.search(r"(block|hide|protect|deny).{0,60}(wi-?fi|wireless)", low))
+    r["analog"] = bool(re.search(r"\banalog|\bfxs\b|\bpots\b", low))
     return r
 
 
@@ -382,11 +388,7 @@ def check_plan(plan, prompt, pod_override=None):
                 if not spare:
                     sys.exit(f"Too many {key} without a port. Say which port each one is on, e.g. 'on Fa0/9'.")
                 item["port"] = spare.pop(0)
-    used = {ph["number"] for ph in p["phones"]}
-    for ph in p["phones"]:
-        if not ph["number"]:
-            ph["number"] = next(n for n in (f"{pod}{k}{k}" for k in range(1, 10)) if n not in used)
-            used.add(ph["number"])
+    # Phones without a number get the notes' button layout on CUCM (see cucm_layout).
 
     p["wifi_ssid"] = plan.get("wifi_ssid") if plan.get("wifi_ssid") and plan["wifi_ssid"] in prompt else None
     p["wifi_password"] = plan.get("wifi_password") if plan.get("wifi_password") and plan["wifi_password"] in prompt else None
@@ -408,6 +410,9 @@ def check_plan(plan, prompt, pod_override=None):
         wanted.add("aironet")
     p["devices"] = [d for d in ROLES if d in wanted] or list(SWITCHES)
 
+    p["analog"] = rules["analog"]
+    if p["analog"]:
+        p["devices"] = [d for d in ROLES if d in p["devices"] or d == "cucm"]
     p["uplink"] = not rules["no_uplink"]
     p["block_cameras_from_wifi"] = bool(plan.get("block_cameras_from_wifi") or rules["block"])
     for flag in ("ssh", "ospf", "default_route"):
@@ -447,10 +452,44 @@ def lab_layout(plan):
     return cams, aps, phones
 
 
+def cucm_layout(plan):
+    """TASK2 notes: 10 ephone-dns (P11, P22 ... P99, P98), ephone 1 buttons 1:8 2:7 3:6 4:5,
+    ephone 2 buttons 1:4 2:3 3:2 4:1. A phone number from the prompt becomes that phone's
+    button 1 (added as an extra dn if it isn't one of the ten)."""
+    pod = plan["pod"]
+    dns = [f"{pod}{n}" for n in DEFAULTS["ephone_dn_numbers"]]
+    for ph in plan["phones"]:
+        if ph["number"] and ph["number"] not in dns:
+            dns.append(ph["number"])
+    if len(dns) > 20:
+        sys.exit("More than 20 phone numbers (max-dn 20). Use fewer phones.")
+    layouts = DEFAULTS["ephone_buttons"]
+    ephones, used = [], set()
+    for i, ph in enumerate(plan["phones"], 1):
+        buttons = list(layouts[i - 1]) if i <= len(layouts) else []
+        if ph["number"]:
+            first = dns.index(ph["number"]) + 1
+            buttons = [first] + [b for b in buttons if b != first][:3]
+        if not buttons:  # extra phones: the next dn no other phone uses
+            free = [n for n in range(1, len(dns) + 1)
+                    if n not in used and all(n not in l for l in layouts[:len(plan["phones"])])]
+            if not free:
+                sys.exit(f"Phone {i} has no free number. Give it one, e.g. 'phone {pod}55 mac ...'.")
+            buttons = [free[0]]
+        used.update(buttons)
+        ephones.append({"id": i, "mac": ph["mac"], "port": ph["port"], "number": dns[buttons[0] - 1],
+                        "buttons": " ".join(f"{k}:{b}" for k, b in enumerate(buttons, 1))})
+    return dns, ephones
+
+
+def jinja_env():
+    return Environment(loader=FileSystemLoader(HERE / "templates"), undefined=StrictUndefined,
+                       trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
+
+
 def render(plan, save=True):
     """Returns a list of (role, hostname, mgmt_ip, config_text)."""
-    env = Environment(loader=FileSystemLoader(HERE / "templates"), undefined=StrictUndefined,
-                      trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
+    env = jinja_env()
     pod = plan["pod"]
     cams, aps, phone_ports = lab_layout(plan)
     wifi = {**DEFAULTS["wifi"]}
@@ -459,12 +498,15 @@ def render(plan, save=True):
 
     out = []
     for role in plan["devices"]:
-        ctx = dict(d=DEFAULTS, pod=pod, hosts=plan["hosts"], ssh=plan["ssh"], save=save,
+        ctx = dict(d=DEFAULTS, pod=pod, hosts=plan["hosts"], save=save,
+                   ssh=plan["ssh"] and role in SWITCHES,  # notes: "Securing Switches" only
                    uplink=plan["uplink"], ospf=plan["ospf"], default_route=plan["default_route"],
                    cameras=cams, access_points=aps, wifi=wifi,
                    phones=phone_ports if role == "corebaba" else plan["phones"],
                    block_cameras_from_wifi=plan["block_cameras_from_wifi"],
-                   octet=plan["hosts"].get(role))
+                   octet=plan["hosts"].get(role), analog=plan.get("analog", False))
+        if role == "cucm":
+            ctx["dns"], ctx["ephones"] = cucm_layout(plan)
         if role == "aironet":
             given = plan["access_points"] or [{"ip": f"10.{pod}.10.3", "port": None}]
             for i, ap in enumerate(given, 1):
@@ -657,10 +699,222 @@ def push(configs, use_telnet):
 
 
 # ---------------------------------------------------------------------------
+# 7. Optional: --learn-macs. IPs first, MACs after: once the switches, DHCP and CUCM are up,
+#    read the camera and phone MACs off COREbaba (plain regex, no AI), then push only the
+#    camera DHCP reservations (COREbaba) and the ephones (CUCM). Always asks first.
+# ---------------------------------------------------------------------------
+CAMERA_VLAN = "50"
+VOICE_VLAN = "100"
+
+
+def device_login(plan, role):
+    """Netmiko telnet login. On the switches SSH turns on 'login local' (admin/pass)."""
+    local = plan["ssh"] and role in SWITCHES
+    return {"device_type": "cisco_ios_telnet", "host": mgmt_ip(role, plan),
+            "username": DEFAULTS["admin_user"],
+            "password": DEFAULTS["admin_secret"] if local else DEFAULTS["line_password"],
+            "secret": DEFAULTS["enable_secret"]}
+
+
+def netmiko_connect():
+    try:
+        from netmiko import ConnectHandler
+    except ImportError:
+        sys.exit("--learn-macs needs Netmiko:  python -m pip install netmiko")
+    return ConnectHandler
+
+
+def parse_mac_table(text, vlan=CAMERA_VLAN):
+    """{'Fa0/6': ['001a.2b3c.4d06'], ...} from 'show mac address-table'.
+    Works with the new layout (vlan mac type port) and the old 2950 one (mac type vlan port)."""
+    found = {}
+    for line in text.splitlines():
+        mac = re.search(r"\b[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}\b", line, re.I)
+        tokens = line.replace("*", " ").split()
+        if not mac or vlan not in tokens:
+            continue
+        port = clean_port(tokens[-1], lambda _: None, "")  # skips CPU, Po1, etc.
+        if port:
+            macs = found.setdefault(port, [])
+            if mac.group().lower() not in macs:
+                macs.append(mac.group().lower())
+    return found
+
+
+def parse_cdp(text):
+    """{'Fa0/5': ['cafe.face.baba']} from 'show cdp neighbors'. A Cisco IP phone calls
+    itself SEP<its MAC>, so this finds a phone even when the MAC table has aged out."""
+    found = {}
+    for m in re.finditer(r"\bSEP([0-9A-F]{12})\s+(Fas|Gig|Fa|Gi)\w*\s*(\d+/\d+(?:/\d+)?)", text, re.I):
+        h = m.group(1).lower()
+        port = ("Fa" if m.group(2).lower().startswith("f") else "Gi") + m.group(3)
+        mac = f"{h[0:4]}.{h[4:8]}.{h[8:12]}"
+        if mac not in found.setdefault(port, []):
+            found[port].append(mac)
+    return found
+
+
+def read_mac_table(conn, vlan):
+    out = conn.send_command(f"show mac address-table dynamic vlan {vlan}")
+    if "invalid input" in out.lower():  # old IOS spells it with a dash
+        out = conn.send_command(f"show mac-address-table dynamic vlan {vlan}")
+    return out
+
+
+def pick_macs(items, table, what):
+    """Give each item without a MAC the single MAC seen on its port. Returns what was learned."""
+    learned = []
+    for it in items:
+        macs = table.get(it["port"], [])
+        label = f"{what} {it.get('ip') or ''}".strip()
+        if it["mac"]:
+            if macs and hex_only(it["mac"]) not in map(hex_only, macs):
+                print(f"  ! {it['port']}: you gave {it['mac']} but the switch sees {', '.join(macs)}. Keeping yours.")
+            continue
+        if len(macs) == 1:
+            h = hex_only(macs[0])
+            it["mac"] = f"{h[0:4]}.{h[4:8]}.{h[8:12]}"
+            learned.append(it)
+            print(f"  {it['port']:<6} {it['mac']}  ->  {label}")
+        elif len(macs) > 1:
+            print(f"  ! {it['port']}: {len(macs)} MACs ({', '.join(macs)}). Only one {what} per port, skipped.")
+    return learned
+
+
+def learn_macs(plan):
+    """Fill in camera and phone MACs from COREbaba. Returns (learned cameras, learned phones)."""
+    ConnectHandler = netmiko_connect()
+    cams_layout, _, phones_layout = lab_layout(plan)
+    cams = [{"ip": c["ip"], "mac": c["mac"], "port": c["port"]} for c in cams_layout]
+    # Phones only matter when there is a CUCM to register them with.
+    phones = [{"number": p["number"], "mac": p["mac"], "port": p["port"]} for p in phones_layout] \
+        if "cucm" in plan["devices"] else []
+    ip = mgmt_ip("corebaba", plan)
+    print(f"\n=== Learning MACs from COREbaba ({ip}) ===")
+    print(f"  Cameras on {', '.join(c['port'] for c in cams)} (VLAN {CAMERA_VLAN})"
+          + (f", phones on {', '.join(p['port'] for p in phones)} (voice VLAN {VOICE_VLAN})." if phones else "."))
+    print("  They must be plugged in and powered on, and have had time to get their IP from DHCP.")
+    try:
+        with ConnectHandler(**device_login(plan, "corebaba")) as conn:
+            conn.enable()
+            while True:
+                cam_table = parse_mac_table(read_mac_table(conn, CAMERA_VLAN), CAMERA_VLAN)
+                phone_table = {}
+                if phones:
+                    phone_table = parse_cdp(conn.send_command("show cdp neighbors"))
+                    for port, macs in parse_mac_table(read_mac_table(conn, VOICE_VLAN), VOICE_VLAN).items():
+                        phone_table.setdefault(port, macs)
+                missing = [f"camera {c['port']}" for c in cams if not c["mac"] and not cam_table.get(c["port"])]
+                missing += [f"phone {p['port']}" for p in phones if not p["mac"] and not phone_table.get(p["port"])]
+                if not missing:
+                    break
+                print(f"  Nothing seen yet on: {', '.join(missing)}.")
+                if input("  Plug them in / power them on, wait for them to boot, then press Enter to look again, "
+                         "or type 'skip' to go on without them: ").strip().lower() == "skip":
+                    break
+    except Exception as e:
+        sys.exit(f"Couldn't read COREbaba ({ip}): {e}\n"
+                 f"Is COREbaba already configured, and is your PC in VLAN 1 (10.{plan['pod']}.1.x)? "
+                 "Try --check first.")
+
+    learned_cams = pick_macs(cams, cam_table, "camera")
+    learned_phones = pick_macs(phones, phone_table, "phone")
+    if not learned_cams and not learned_phones:
+        print("  No new MACs learned.")
+
+    given = {c["port"] for c in plan["cameras"]}
+    plan["cameras"] = [c for c in cams if c["mac"] or c["port"] in given]
+    if phones:
+        given = {p["port"] for p in plan["phones"]}
+        plan["phones"] = [p for p in phones if p["mac"] or p["port"] in given]
+    return learned_cams, learned_phones
+
+
+def push_lines(plan, role, lines, save, done_msg, prepare=None):
+    """Show the lines, ask, then send them to one device over telnet. Returns True if sent."""
+    ConnectHandler = netmiko_connect()
+    ip, name = mgmt_ip(role, plan), HOSTNAMES[role].format(pod=plan["pod"])
+    print(f"\nAbout to send to {name} ({ip}):")
+    for l in lines:
+        print(f"  {l}")
+    if input("Type 'yes' to push: ").strip().lower() != "yes":
+        print(f"Not pushed. {name}.txt in the out folder has these lines, you can paste them by hand.")
+        return False
+    try:
+        with ConnectHandler(**device_login(plan, role)) as conn:
+            conn.enable()
+            if prepare:
+                prepare(conn)
+            out = conn.send_config_set(lines, read_timeout=120)
+            if save:
+                conn.save_config()
+    except Exception as e:
+        print(f"FAILED on {name}: {e}")
+        return False
+    errors = [l for l in out.splitlines() if l.strip().startswith("%")]
+    if errors:
+        print(f"Done, but {name} complained:\n  " + "\n  ".join(errors))
+    else:
+        print(f"OK, {done_msg}" + (" and saved." if save else "."))
+    return True
+
+
+def push_reservations(plan, learned, save=True):
+    """Camera DHCP reservations on COREbaba, then bounce the camera ports so each camera
+    asks DHCP again and gets its fixed IP."""
+    ports = {c["port"] for c in learned}
+    cams = [c for c in lab_layout(plan)[0] if c["port"] in ports]
+    text = jinja_env().get_template("_camera_reservations.j2").render(
+        cameras=cams, pod=plan["pod"], octet=plan["hosts"]["corebaba"])
+    lines = command_lines(text)
+    for port in sorted(ports):
+        lines += [f"interface {port}", "shutdown", "no shutdown"]
+    lines.append("exit")
+
+    def clear_old_leases(conn):
+        # IOS won't make a reservation for a client that already has a normal lease.
+        bindings = conn.send_command("show ip dhcp binding")
+        for c in cams:
+            for line in bindings.splitlines():
+                if c["client_id"] in line.lower():
+                    lease_ip = line.split()[0]
+                    print(f"  clearing old lease {lease_ip} for {c['mac']}")
+                    conn.send_command(f"clear ip dhcp binding {lease_ip}")
+
+    if push_lines(plan, "corebaba", lines, save, "camera reservations pushed", clear_old_leases):
+        print("The camera ports were bounced, so the cameras come back on their fixed IPs. "
+              "Check with: show ip dhcp binding")
+
+
+def push_ephones(plan, learned, save=True):
+    """The learned phones' ephone blocks on CUCM, then rebuild the phone config files."""
+    ports = {p["port"] for p in learned}
+    ephones = [e for e in cucm_layout(plan)[1] if e["port"] in ports]
+    text = jinja_env().get_template("_ephones.j2").render(ephones=ephones, d=DEFAULTS)
+    # 'restart' only works on a phone that is already registered, so leave it out here.
+    lines = [l for l in command_lines(text) if l != "restart"]
+    lines += ["telephony-service", "create cnf-files", "exit"]
+    if push_lines(plan, "cucm", lines, save, "phones added to CUCM"):
+        print("The phones download their config and register within a couple of minutes. "
+              "Check on CUCM with: show ephone registered")
+
+
+# ---------------------------------------------------------------------------
 def build(prompt, args):
+    learned_note = ""  # MACs learned on an earlier --learn-macs run, trusted like prompt text
+    if "~~" in prompt or "~~" in (args.plan or ""):
+        print("You still have ~~ in there. Replace every ~~ with your pod number "
+              "(Notepad: Ctrl+H, ~~ -> 61, Replace All) and run it again.")
+        return
     if args.plan:
+        if not Path(args.plan).is_file():
+            saved = sorted(str(p.relative_to(HERE)) for p in (HERE / "out").glob("pod*/plan.json"))
+            print(f"There's no plan at {args.plan}. Put your pod number in the path, e.g. out\\pod61\\plan.json.")
+            print("Saved plans: " + (", ".join(saved) if saved else "none yet. Run step 1 (the prompt) first."))
+            return
         raw = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         prompt = raw.pop("_prompt", prompt or "")
+        learned_note = raw.pop("_learned_macs", "")
         print("Using saved plan, skipping the AI.")
     else:
         pod_hint = args.pod or read_rules(prompt)["pod"]
@@ -669,7 +923,17 @@ def build(prompt, args):
 
     if args.show_raw:
         print("\nAI's raw answer:\n" + json.dumps(raw, indent=2))
-    plan, warnings = check_plan(raw, prompt, args.pod)
+    plan, warnings = check_plan(raw, f"{prompt} {learned_note}".strip(), args.pod)
+
+    learned_cams, learned_phones = [], []
+    if args.learn_macs:
+        if "corebaba" not in plan["devices"]:
+            plan["devices"] = [d for d in ROLES if d in plan["devices"] or d == "corebaba"]
+        learned_cams, learned_phones = learn_macs(plan)
+        learned_note = " ".join(
+            [learned_note]
+            + [f"camera {c['ip']} on {c['port']} mac {c['mac']}" for c in learned_cams]
+            + [f"phone on {p['port']} mac {p['mac']}" for p in learned_phones]).strip()
 
     print("\n=== PLAN ===")
     print(f"  pod {plan['pod']}  ->  " + ", ".join(
@@ -684,7 +948,8 @@ def build(prompt, args):
     configs = render(plan, save=not args.no_save)
     folder = HERE / "out" / f"pod{plan['pod']}"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "plan.json").write_text(json.dumps({"_prompt": prompt, **plan}, indent=2), encoding="utf-8")
+    saved = {"_prompt": prompt, **({"_learned_macs": learned_note} if learned_note else {}), **plan}
+    (folder / "plan.json").write_text(json.dumps(saved, indent=2), encoding="utf-8")
     scripts = []
     for cfg in configs:
         _, name, _, text = cfg
@@ -705,6 +970,10 @@ def build(prompt, args):
         run_securecrt(configs, scripts, all_script, args.via, args.com)
     if args.push:
         push(configs, args.telnet)
+    if learned_cams:
+        push_reservations(plan, learned_cams, save=not args.no_save)
+    if learned_phones:
+        push_ephones(plan, learned_phones, save=not args.no_save)
     if args.check:
         check_reachable(configs)
 
@@ -728,6 +997,9 @@ def main():
     ap.add_argument("--check", action="store_true", help="afterwards, test telnet (TCP 23) to each device")
     ap.add_argument("--push", action="store_true", help="send with Netmiko over SSH instead (asks first)")
     ap.add_argument("--telnet", action="store_true", help="with --push: use telnet instead of SSH")
+    ap.add_argument("--learn-macs", action="store_true",
+                    help="after the IPs are set: read the camera and phone MACs from COREbaba over "
+                         "telnet, push the camera DHCP reservations and the CUCM ephones (asks first)")
     args = ap.parse_args()
 
     prompt = " ".join(args.prompt)

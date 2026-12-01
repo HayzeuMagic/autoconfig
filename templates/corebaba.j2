@@ -80,17 +80,7 @@
  exit
 !
 ! --- Camera MAC reservations (fixed IP) ---
-{% for cam in cameras %}
-{% if cam.client_id %}
- ip dhcp pool CAMERA{{ cam.ip.split('.')[-1] }}
-  host {{ cam.ip }} 255.255.255.0
-  client-identifier {{ cam.client_id }}
-  default-router 10.{{ pod }}.50.{{ octet }}
-{% else %}
- ! CAMERA{{ cam.ip.split('.')[-1] }} {{ cam.ip }}: no MAC given. Add "client-identifier 01xx.xxxx.xxxx.xx" later, or set the camera to static {{ cam.ip }} gw 10.{{ pod }}.50.{{ octet }}
-{% endif %}
-{% endfor %}
- exit
+{% include "_camera_reservations.j2" %}
 {% if block_cameras_from_wifi %}
 !
 ! --- Block Wi-Fi users from camera web pages (VLAN access-map) ---

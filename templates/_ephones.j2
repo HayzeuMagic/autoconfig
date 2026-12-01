@@ -1,0 +1,13 @@
+{# IP phones (TASK2). Used by cucm.j2 and on its own by --learn-macs #}
+{% for e in ephones %}
+{% if e.mac %}
+ ephone {{ e.id }}
+  mac-address {{ e.mac }}
+  type {{ d.phone_model }}
+  button {{ e.buttons }}
+  video
+  restart
+{% else %}
+ ! ephone {{ e.id }} ({{ e.port }}, {{ e.number }}): no MAC yet. Run with --learn-macs once the phone has its IP, or add: ephone {{ e.id }} / mac-address xxxx.xxxx.xxxx / type {{ d.phone_model }} / button {{ e.buttons }} / video / restart
+{% endif %}
+{% endfor %}
