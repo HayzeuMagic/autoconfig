@@ -15,6 +15,9 @@ CAMERA_Fa0_6 = ""  # IP camera on COREbaba port Fa0/6 (camera VLAN 50)
 CAMERA_Fa0_8 = ""  # IP camera on COREbaba port Fa0/8 (camera VLAN 50)
 
 CUCM = ""          # Call Manager (voice VLAN 100)
+PHONE_Fa0_5 = ""   # Phone on COREBABA port Fa0/5  (voice VLAN 100)
+PHONE_Fa0_7 = ""   # Phone on COREBABA port Fa0/7  (voice VLAN 100)
+
 
 
 # ---------------- don't change anything below this line ----------------
