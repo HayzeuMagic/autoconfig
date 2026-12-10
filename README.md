@@ -36,6 +36,8 @@ cd desktop/autoconfig
 python my_ips.py
 ```
 
+It shows the sentence it teaches the AI, then the AI's plan, then opens SecureCRT. A wrong IP shows up as a `!` warning in the plan: fix it in `my_ips.py` and run it again.
+
 - Press **Type COM port, port is automatically detected so type it and press Enter** at the COM port question.
 - Tanggal kabit pag di narerecognize yung port then reconnect.
 - Always read pop-up prompt before doing anything
