@@ -1002,6 +1002,22 @@ def ips_sentence(coretaas="", corebaba="", cam6="", cam8="", cucm=""):
     return "I want to configure my cisco switches with ssh. " + text
 
 
+def run_my_ips(coretaas, corebaba, cam6, cam8, cucm):
+    """Called by `python my_ips.py`. Extra options pass through, e.g. python my_ips.py --com COM3"""
+    given = {"COREtaas": coretaas, "COREbaba": corebaba, "CAMERA_Fa0_6": cam6,
+             "CAMERA_Fa0_8": cam8, "CUCM": cucm}
+    sentence = ips_sentence(coretaas, corebaba, cam6, cam8, cucm)
+    if not sentence:
+        sys.exit("my_ips.py is still empty. Type your IPs between the quotes, save it (Ctrl+S), "
+                 "and run python my_ips.py again.")
+    blank = [name for name, ip in given.items() if not ip.strip()]
+    if blank:
+        print("Left empty (skipped): " + ", ".join(blank))
+    print(f"\nTeaching the AI:\n  {sentence}\n")
+    sys.argv = [str(HERE / "builder.py"), sentence, "--securecrt", *sys.argv[1:]]
+    main()
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build Cisco lab configs from a plain-English prompt using Ollama, "
                                              "and type them into SecureCRT.")
