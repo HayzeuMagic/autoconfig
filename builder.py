@@ -1006,6 +1006,16 @@ def run_my_ips(coretaas, corebaba, cam6, cam8, cucm):
     """Called by `python my_ips.py`. Extra options pass through, e.g. python my_ips.py --com COM3"""
     given = {"COREtaas": coretaas, "COREbaba": corebaba, "CAMERA_Fa0_6": cam6,
              "CAMERA_Fa0_8": cam8, "CUCM": cucm}
+    bad = []
+    for name, ip in given.items():
+        if ip.strip():
+            try:
+                ipaddress.IPv4Address(ip.strip())
+            except ValueError:
+                bad.append(f'{name} = "{ip}"')
+    if bad:
+        sys.exit("These aren't IP addresses (an IP looks like 10.61.1.2). Fix them in my_ips.py:\n  "
+                 + "\n  ".join(bad))
     sentence = ips_sentence(coretaas, corebaba, cam6, cam8, cucm)
     if not sentence:
         sys.exit("my_ips.py is still empty. Type your IPs between the quotes, save it (Ctrl+S), "
