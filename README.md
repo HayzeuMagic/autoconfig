@@ -28,7 +28,7 @@ ollama pull qwen2.5-coder:7b
 
 Plug all cables first in the topology. Plug the console cable into **COREtaas**.
 
-**Teach the AI your IPs:** open **`my_ips.py`** in Notepad++ (it's in the autoconfig folder). Type the IP of each device between the quotes, for example `COREtaas = "10.~~.1.2"`, then save it (**Ctrl+S**). Then run:
+**Teach the AI your IPs:** open **`my_ips.py`** in Notepad++/Visual Studio Code (it's in the autoconfig folder). Type the IP of each device between the quotes, for example `COREtaas = "10.~~.1.2"`, then save it (**Ctrl+S**). Then run:
 
 ```
 @!cmd
