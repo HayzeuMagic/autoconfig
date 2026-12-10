@@ -23,4 +23,4 @@ PHONE_Fa0_7 = ""   # Phone on COREBABA port Fa0/7  (voice VLAN 100)
 # ---------------- don't change anything below this line ----------------
 if __name__ == "__main__":
     import builder
-    builder.run_my_ips(COREtaas, COREbaba, CAMERA_Fa0_6, CAMERA_Fa0_8, CUCM)
+    builder.run_my_ips(COREtaas, COREbaba, CAMERA_Fa0_6, CAMERA_Fa0_8, PHONE_Fa0_5, PHONE_Fa0_7, CUCM)
