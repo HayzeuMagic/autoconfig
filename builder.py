@@ -978,6 +978,56 @@ def build(prompt, args):
         check_reachable(configs)
 
 
+# ---------------------------------------------------------------------------
+# my_ips.py: students type their IPs into a template file instead of a long prompt.
+# ---------------------------------------------------------------------------
+def ips_sentence(coretaas="", corebaba="", cam6="", cam8="", cucm=""):
+    """The README Step 1 prompt, built from the IPs in my_ips.py. Blank ones are left out."""
+    coretaas, corebaba, cam6, cam8, cucm = (s.strip() for s in (coretaas, corebaba, cam6, cam8, cucm))
+    parts = []
+    switches = ([f"coretaas will have an ip of {coretaas}"] if coretaas else []) + \
+               ([f"corebaba is {corebaba}"] if corebaba else [])
+    if switches:
+        parts.append(" and ".join(switches))
+    cams = ([f"{cam6} on Fa0/6"] if cam6 else []) + ([f"{cam8} on Fa0/8"] if cam8 else [])
+    if cams:
+        parts.append("with ip cameras at " + " and ".join(cams))
+    if cucm:
+        parts.append(f"the cucm is {cucm} with ip phones on Fa0/5 and Fa0/7")
+    if not parts:
+        return ""
+    text = parts[0]
+    for i, p in enumerate(parts[1:], 1):
+        text += (", and " if i == len(parts) - 1 and i > 1 else ", ") + p
+    return "I want to configure my cisco switches with ssh. " + text
+
+
+def run_my_ips(coretaas, corebaba, cam6, cam8, cucm):
+    """Called by `python my_ips.py`. Extra options pass through, e.g. python my_ips.py --com COM3"""
+    given = {"COREtaas": coretaas, "COREbaba": corebaba, "CAMERA_Fa0_6": cam6,
+             "CAMERA_Fa0_8": cam8, "CUCM": cucm}
+    bad = []
+    for name, ip in given.items():
+        if ip.strip():
+            try:
+                ipaddress.IPv4Address(ip.strip())
+            except ValueError:
+                bad.append(f'{name} = "{ip}"')
+    if bad:
+        sys.exit("These aren't IP addresses (an IP looks like 10.61.1.2). Fix them in my_ips.py:\n  "
+                 + "\n  ".join(bad))
+    sentence = ips_sentence(coretaas, corebaba, cam6, cam8, cucm)
+    if not sentence:
+        sys.exit("my_ips.py is still empty. Type your IPs between the quotes, save it (Ctrl+S), "
+                 "and run python my_ips.py again.")
+    blank = [name for name, ip in given.items() if not ip.strip()]
+    if blank:
+        print("Left empty (skipped): " + ", ".join(blank))
+    print(f"\nTeaching the AI:\n  {sentence}\n")
+    sys.argv = [str(HERE / "builder.py"), sentence, "--securecrt", *sys.argv[1:]]
+    main()
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build Cisco lab configs from a plain-English prompt using Ollama, "
                                              "and type them into SecureCRT.")

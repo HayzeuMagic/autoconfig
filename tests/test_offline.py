@@ -92,6 +92,19 @@ def test_parsers():
     assert builder.parse_cdp(CDP) == {"Fa0/5": ["cafe.face.baba"]}
 
 
+def test_my_ips_template_builds_step1_prompt():
+    s = builder.ips_sentence(f"10.{POD}.1.2", f"10.{POD}.1.4", f"10.{POD}.50.6", f"10.{POD}.50.8",
+                             f"10.{POD}.100.8")
+    assert s == STEP1, s
+    assert builder.ips_sentence() == ""
+    assert builder.ips_sentence(coretaas=f"10.{POD}.1.2").endswith(f"coretaas will have an ip of 10.{POD}.1.2")
+    try:
+        builder.run_my_ips("10.99.1", "", "", "", "")
+        assert False, "a bad IP should stop it"
+    except SystemExit as e:
+        assert "COREtaas" in str(e.code), e.code
+
+
 def test_step1_sets_ips_without_macs():
     run(STEP1, "--no-ai", "--quiet")
     p = json.loads(PLAN.read_text())
@@ -144,7 +157,7 @@ def main():
     sys.modules["netmiko"] = fake
     builtins.input = lambda *a: "yes"
     shutil.rmtree(OUT, ignore_errors=True)
-    tests = [test_parsers, test_step1_sets_ips_without_macs, test_step2_learns_and_pushes,
+    tests = [test_parsers, test_my_ips_template_builds_step1_prompt, test_step1_sets_ips_without_macs, test_step2_learns_and_pushes,
              test_saved_plan_keeps_learned_macs, test_cameras_only_does_not_wait_for_phones]
     failed = 0
     try:

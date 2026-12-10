@@ -26,13 +26,17 @@ ollama pull qwen2.5-coder:7b
 
 **IMPORTANT: OPEN LANG SECURECRT PERO WAG MUNA MAG SERIAL/TELNET AUTOMATIC NA SI OLLAMA GAGAWA WALA DAPAT NAKABUKAS NA TAB SA SECURECRT**
 
-Plug all cables first in the topology. Plug the console cable into **COREtaas**. Then run:
+Plug all cables first in the topology. Plug the console cable into **COREtaas**.
+
+**Teach the AI your IPs:** open **`my_ips.py`** in Notepad++ (it's in the autoconfig folder). Type the IP of each device between the quotes, for example `COREtaas = "10.~~.1.2"`, then save it (**Ctrl+S**). Then run:
 
 ```
 @!cmd
 cd desktop/autoconfig
-python builder.py "I want to configure my cisco switches with ssh. coretaas will have an ip of 10.~~.1.2 and corebaba is 10.~~.1.4, with ip cameras at 10.~~.50.6 on Fa0/6 and 10.~~.50.8 on Fa0/8, and the cucm is 10.~~.100.8 with ip phones on Fa0/5 and Fa0/7" --securecrt
+python my_ips.py
 ```
+
+It shows the sentence it teaches the AI, then the AI's plan, then opens SecureCRT. A wrong IP shows up as a `!` warning in the plan: fix it in `my_ips.py` and run it again.
 
 - Press **Type COM port, port is automatically detected so type it and press Enter** at the COM port question.
 - Tanggal kabit pag di narerecognize yung port then reconnect.
