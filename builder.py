@@ -978,6 +978,30 @@ def build(prompt, args):
         check_reachable(configs)
 
 
+# ---------------------------------------------------------------------------
+# my_ips.py: students type their IPs into a template file instead of a long prompt.
+# ---------------------------------------------------------------------------
+def ips_sentence(coretaas="", corebaba="", cam6="", cam8="", cucm=""):
+    """The README Step 1 prompt, built from the IPs in my_ips.py. Blank ones are left out."""
+    coretaas, corebaba, cam6, cam8, cucm = (s.strip() for s in (coretaas, corebaba, cam6, cam8, cucm))
+    parts = []
+    switches = ([f"coretaas will have an ip of {coretaas}"] if coretaas else []) + \
+               ([f"corebaba is {corebaba}"] if corebaba else [])
+    if switches:
+        parts.append(" and ".join(switches))
+    cams = ([f"{cam6} on Fa0/6"] if cam6 else []) + ([f"{cam8} on Fa0/8"] if cam8 else [])
+    if cams:
+        parts.append("with ip cameras at " + " and ".join(cams))
+    if cucm:
+        parts.append(f"the cucm is {cucm} with ip phones on Fa0/5 and Fa0/7")
+    if not parts:
+        return ""
+    text = parts[0]
+    for i, p in enumerate(parts[1:], 1):
+        text += (", and " if i == len(parts) - 1 and i > 1 else ", ") + p
+    return "I want to configure my cisco switches with ssh. " + text
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build Cisco lab configs from a plain-English prompt using Ollama, "
                                              "and type them into SecureCRT.")
