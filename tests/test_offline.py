@@ -98,6 +98,11 @@ def test_my_ips_template_builds_step1_prompt():
     assert s == STEP1, s
     assert builder.ips_sentence() == ""
     assert builder.ips_sentence(coretaas=f"10.{POD}.1.2").endswith(f"coretaas will have an ip of 10.{POD}.1.2")
+    try:
+        builder.run_my_ips("10.99.1", "", "", "", "")
+        assert False, "a bad IP should stop it"
+    except SystemExit as e:
+        assert "COREtaas" in str(e.code), e.code
 
 
 def test_step1_sets_ips_without_macs():
