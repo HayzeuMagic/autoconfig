@@ -1,6 +1,6 @@
 # Prompts
 
-Everywhere you see `~~`, put your pod number. Copy the prompts into Notepad, press **Ctrl+H**, replace `~~` with your number (e.g. `~~`), click **Replace All**, then run them:
+Everywhere you see `~~`, put your pod number. Copy the prompts into Notepad, press **Ctrl+H**, replace `~~` with your number (e.g. `61`), click **Replace All**, then run them. Only do this in Notepad, never in the autoconfig files:
 
 ```
 python builder.py "<prompt>"              # writes the configs to out/pod~~/

@@ -902,9 +902,12 @@ def push_ephones(plan, learned, save=True):
 # ---------------------------------------------------------------------------
 def build(prompt, args):
     learned_note = ""  # MACs learned on an earlier --learn-macs run, trusted like prompt text
-    if "~~" in prompt or "~~" in (args.plan or ""):
-        print("You still have ~~ in there. Replace every ~~ with your pod number "
-              "(Notepad: Ctrl+H, ~~ -> 61, Replace All) and run it again.")
+    # Spelled "~" * 2 on purpose: a Replace All of the placeholder over this file must not change it.
+    mark = "~" * 2
+    if mark in prompt or mark in (args.plan or ""):
+        print(f"You still have {mark} in there. Replace every {mark} with your pod number "
+              f"(Notepad: Ctrl+H, {mark} -> your pod, Replace All) and run it again.\n"
+              "Only do that in the commands you copied, never in builder.py or the other files.")
         return
     if args.plan:
         if not Path(args.plan).is_file():

@@ -2,7 +2,8 @@
 
 Sets up **COREtaas**, **COREbaba**, the **IP phones** (CUCM) and the **IP cameras** for your pod.
 
-> **First:** copy the commands on this page into Notepad++. Press **Ctrl+H**, replace `~~` with your pod number (for example `~~`), and click **Replace All**. Then copy them from Notepad.
+> **First:** copy the commands on this page into Notepad++. Press **Ctrl+H**, replace `~~` with your pod number (for example `61`), and click **Replace All**. Then copy them from Notepad.
+> Only do this in Notepad, never in `builder.py` or the other autoconfig files.
 
 ---
 
