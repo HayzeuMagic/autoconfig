@@ -39,6 +39,14 @@ python my_ips.py
 
 It shows the sentence it teaches the AI, then the AI's plan, then opens SecureCRT. A wrong IP shows up as a `!` warning in the plan: fix it in `my_ips.py` and run it again.
 
+**Or type the prompt directly in cmd** (same result, no need to edit `my_ips.py`):
+
+```
+@!cmd
+cd desktop/autoconfig
+python builder.py "I want to configure my cisco switches with ssh. coretaas will have an ip of 10.~~.1.2 and corebaba is 10.~~.1.4, with ip cameras at 10.~~.50.6 on Fa0/6 and 10.~~.50.8 on Fa0/8, and the cucm is 10.~~.100.8 with ip phones on Fa0/5 and Fa0/7" --securecrt
+```
+
 - Press **Type COM port, port is automatically detected so type it and press Enter** at the COM port question.
 - Tanggal kabit pag di narerecognize yung port then reconnect.
 - Always read pop-up prompt before doing anything
